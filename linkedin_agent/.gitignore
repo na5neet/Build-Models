@@ -1,0 +1,16 @@
+# ── Secrets — NEVER commit these ──────────────────────────────
+.env
+
+# ── Virtual environment ────────────────────────────────────────
+venv/
+
+# ── Generated output (images, run logs) ───────────────────────
+output/
+
+# ── Python cache ───────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+
+# ── VS Code ────────────────────────────────────────────────────
+.vscode/
