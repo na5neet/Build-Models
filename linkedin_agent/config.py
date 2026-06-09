@@ -30,6 +30,9 @@ GOOGLE_API_KEY: str = _require("GOOGLE_API_KEY")
 # gemini-2.0-flash: NOT available on free tier in your region — don't use
 GEMINI_MODEL: str = "gemini-2.5-flash"
 
+# ── Unsplash ───────────────────────────────────────────────────
+UNSPLASH_ACCESS_KEY: str = os.getenv("UNSPLASH_ACCESS_KEY", "")
+
 # ── LinkedIn ───────────────────────────────────────────────────
 LINKEDIN_CLIENT_ID: str = _require("LINKEDIN_CLIENT_ID")
 LINKEDIN_CLIENT_SECRET: str = _require("LINKEDIN_CLIENT_SECRET")

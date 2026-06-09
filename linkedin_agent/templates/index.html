@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LinkedIn AI Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f2ef;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #0a66c2;
+      color: white;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    header svg { width: 28px; height: 28px; fill: white; }
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header span { font-size: 0.8rem; opacity: 0.8; margin-left: auto; }
+
+    /* ── Layout ── */
+    main {
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Input section ── */
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+    #niche-input {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border: 1.5px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    #niche-input:focus { border-color: #0a66c2; }
+
+    #generate-btn {
+      padding: 0.65rem 1.5rem;
+      background: #0a66c2;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+      white-space: nowrap;
+    }
+    #generate-btn:hover { background: #004182; }
+    #generate-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Progress log ── */
+    #progress-section { display: none; }
+
+    #progress-log {
+      background: #1a1a2e;
+      border-radius: 6px;
+      padding: 1rem;
+      font-family: "Courier New", monospace;
+      font-size: 0.82rem;
+      color: #e0e0e0;
+      min-height: 120px;
+      max-height: 200px;
+      overflow-y: auto;
+      line-height: 1.7;
+    }
+
+    .log-line { display: flex; align-items: flex-start; gap: 8px; }
+    .log-line .icon { min-width: 16px; }
+    .log-running { color: #f0c040; }
+    .log-ok      { color: #4caf7d; }
+    .log-error   { color: #f44747; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 12px; height: 12px;
+      border: 2px solid #f0c04060;
+      border-top-color: #f0c040;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Result section ── */
+    #result-section { display: none; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.2rem;
+    }
+    @media (max-width: 650px) { .result-grid { grid-template-columns: 1fr; } }
+
+    #result-image {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #eee;
+      display: block;
+    }
+
+    #post-text {
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      max-height: 320px;
+      overflow-y: auto;
+      color: #333;
+    }
+
+    .result-meta {
+      margin-top: 0.8rem;
+      font-size: 0.8rem;
+      color: #666;
+    }
+    .result-meta a { color: #0a66c2; text-decoration: none; }
+    .result-meta a:hover { text-decoration: underline; }
+
+    /* ── Action buttons ── */
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 1.2rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 0.6rem 1.2rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s, background 0.2s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #0a66c2; color: white; }
+    .btn-primary:hover:not(:disabled) { background: #004182; }
+    .btn-secondary { background: #f3f2ef; color: #333; border: 1.5px solid #ddd; }
+    .btn-secondary:hover:not(:disabled) { background: #e8e7e4; }
+    .btn-success { background: #4caf7d; color: white; }
+    .btn-success:hover:not(:disabled) { background: #388a5c; }
+
+    #publish-status {
+      font-size: 0.85rem;
+      padding: 0.5rem 0;
+      font-weight: 500;
+      display: none;
+    }
+    .status-ok    { color: #4caf7d; }
+    .status-error { color: #f44747; }
+
+    /* ── History section ── */
+    #history-section h2 { margin-bottom: 1rem; }
+
+    #history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-card {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 0.8rem 1rem;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      background: #fafafa;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .history-card:hover { background: #f0f0f0; }
+
+    .history-thumb {
+      width: 72px;
+      height: 40px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+      flex-shrink: 0;
+    }
+    .history-thumb-placeholder {
+      width: 72px; height: 40px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .history-info { flex: 1; min-width: 0; }
+    .history-info .run-id   { font-size: 0.72rem; color: #999; margin-bottom: 2px; }
+    .history-info .niche    { font-size: 0.78rem; color: #0a66c2; font-weight: 600; margin-bottom: 2px; }
+    .history-info .title    { font-size: 0.85rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-info .preview  { font-size: 0.78rem; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    #history-empty {
+      color: #999;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 1.5rem 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <!-- LinkedIn logo icon -->
+  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+  </svg>
+  <h1>LinkedIn AI Agent</h1>
+  <span>Powered by Gemini + Pollinations · 100% free tier</span>
+</header>
+
+<main>
+
+  <!-- ── Input Card ── -->
+  <div class="card">
+    <h2>Generate a LinkedIn Post</h2>
+    <div class="input-row">
+      <input
+        id="niche-input"
+        type="text"
+        placeholder="Enter your niche — e.g. AI and data analytics, product management, fintech..."
+        value="AI and data analytics"
+      />
+      <button id="generate-btn" onclick="startGeneration()">Generate</button>
+    </div>
+  </div>
+
+  <!-- ── Progress Card ── -->
+  <div class="card" id="progress-section">
+    <h2>Pipeline Progress</h2>
+    <div id="progress-log"></div>
+  </div>
+
+  <!-- ── Result Card ── -->
+  <div class="card" id="result-section">
+    <h2>Generated Post</h2>
+    <div class="result-grid">
+      <div>
+        <img id="result-image" src="" alt="Generated LinkedIn image" />
+        <div class="result-meta" id="result-meta"></div>
+      </div>
+      <div>
+        <div id="post-text"></div>
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-success" id="publish-btn" onclick="publishPost()">
+        🚀 Post to LinkedIn
+      </button>
+      <button class="btn btn-secondary" onclick="startGeneration()">
+        🔄 Regenerate
+      </button>
+    </div>
+    <div id="publish-status"></div>
+  </div>
+
+  <!-- ── History Card ── -->
+  <div class="card" id="history-section">
+    <h2>Past Runs</h2>
+    <div id="history-list">
+      <div id="history-empty">No runs yet — generate your first post above.</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  let currentRunId = null;
+
+  // ── Load history on page load ──────────────────────────────
+  window.addEventListener("DOMContentLoaded", loadHistory);
+
+  // ── Generate ───────────────────────────────────────────────
+  function startGeneration() {
+    const niche = document.getElementById("niche-input").value.trim();
+    if (!niche) { alert("Please enter a niche first."); return; }
+
+    // Reset UI
+    currentRunId = null;
+    document.getElementById("result-section").style.display = "none";
+    document.getElementById("publish-status").style.display = "none";
+    document.getElementById("progress-section").style.display = "block";
+    document.getElementById("progress-log").innerHTML = "";
+    document.getElementById("generate-btn").disabled = true;
+    document.getElementById("generate-btn").textContent = "Generating...";
+
+    // Open SSE stream via fetch (EventSource doesn't support POST)
+    fetch("/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ niche })
+    }).then(response => {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      function readChunk() {
+        reader.read().then(({ done, value }) => {
+          if (done) return;
+          buffer += decoder.decode(value, { stream: true });
+          // SSE events are separated by \n\n
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop(); // keep incomplete chunk
+          parts.forEach(part => {
+            if (part.startsWith("data: ")) {
+              try {
+                const event = JSON.parse(part.slice(6));
+                handleEvent(event);
+              } catch(e) {}
+            }
+          });
+          readChunk();
+        });
+      }
+      readChunk();
+    }).catch(err => {
+      logLine("error", "❌", `Connection error: ${err.message}`);
+      resetBtn();
+    });
+  }
+
+  // ── Handle each SSE event ──────────────────────────────────
+  function handleEvent(event) {
+    const icons = {
+      research: "🔍", content: "🤖", image: "🎨", draft: "✍️",
+      done: "✅", error: "❌"
+    };
+    const icon = icons[event.step] || "•";
+
+    if (event.status === "running") {
+      logLine("running", `<span class="spinner"></span>${icon}`, event.message);
+    } else if (event.status === "ok" && event.step !== "done") {
+      logLine("ok", icon, event.message);
+    } else if (event.step === "done") {
+      logLine("ok", "✅", "Pipeline complete!");
+      showResult(event.data);
+      resetBtn();
+      loadHistory();
+    } else if (event.status === "error") {
+      logLine("error", "❌", `Error: ${event.message}`);
+      resetBtn();
+    }
+  }
+
+  function logLine(type, icon, message) {
+    const log = document.getElementById("progress-log");
+    const line = document.createElement("div");
+    line.className = `log-line log-${type}`;
+    line.innerHTML = `<span class="icon">${icon}</span><span>${message}</span>`;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // ── Show the generated result ──────────────────────────────
+  function showResult(data) {
+    currentRunId = data.run_id;
+
+    // Image (add timestamp to bust browser cache)
+    const img = document.getElementById("result-image");
+    img.src = `/output/${data.run_id}/image?t=${Date.now()}`;
+
+    // Post text
+    document.getElementById("post-text").textContent = data.post_text;
+
+    // Meta info
+    const meta = document.getElementById("result-meta");
+    if (data.source_url) {
+      meta.innerHTML = `Source: <a href="${data.source_url}" target="_blank">${data.chosen_title.slice(0,50)}...</a>`;
+    } else {
+      meta.innerHTML = `Run ID: ${data.run_id}`;
+    }
+
+    document.getElementById("result-section").style.display = "block";
+    document.getElementById("publish-btn").disabled = false;
+
+    // Scroll to result
+    document.getElementById("result-section").scrollIntoView({ behavior: "smooth" });
+  }
+
+  // ── Publish to LinkedIn ────────────────────────────────────
+  function publishPost() {
+    if (!currentRunId) return;
+
+    const btn = document.getElementById("publish-btn");
+    const statusEl = document.getElementById("publish-status");
+
+    btn.disabled = true;
+    btn.textContent = "Posting...";
+    statusEl.style.display = "none";
+
+    fetch(`/publish/${currentRunId}`, { method: "POST" })
+      .then(r => r.json())
+      .then(data => {
+        statusEl.style.display = "block";
+        if (data.status === "ok") {
+          statusEl.className = "status-ok";
+          statusEl.textContent = "✅ " + data.message;
+          btn.textContent = "✅ Posted!";
+        } else {
+          statusEl.className = "status-error";
+          statusEl.textContent = "❌ " + data.message;
+          btn.disabled = false;
+          btn.textContent = "🚀 Post to LinkedIn";
+        }
+      })
+      .catch(err => {
+        statusEl.style.display = "block";
+        statusEl.className = "status-error";
+        statusEl.textContent = "❌ Network error: " + err.message;
+        btn.disabled = false;
+        btn.textContent = "🚀 Post to LinkedIn";
+      });
+  }
+
+  // ── Load history ───────────────────────────────────────────
+  function loadHistory() {
+    fetch("/history")
+      .then(r => r.json())
+      .then(runs => {
+        const list = document.getElementById("history-list");
+        const empty = document.getElementById("history-empty");
+
+        if (runs.length === 0) {
+          empty.style.display = "block";
+          return;
+        }
+        empty.style.display = "none";
+
+        // Remove old history cards (keep the empty placeholder)
+        list.querySelectorAll(".history-card").forEach(el => el.remove());
+
+        runs.forEach(run => {
+          const card = document.createElement("div");
+          card.className = "history-card";
+          card.onclick = () => loadRun(run.run_id);
+
+          const thumb = run.has_image
+            ? `<img class="history-thumb" src="/output/${run.run_id}/image" alt="thumb" />`
+            : `<div class="history-thumb-placeholder"></div>`;
+
+          // Format run_id as readable date: 20250603_143022 → Jun 3, 2025 14:30
+          const rd = run.run_id;
+          const dateStr = `${rd.slice(6,8)}/${rd.slice(4,6)}/${rd.slice(0,4)} ${rd.slice(9,11)}:${rd.slice(11,13)}`;
+
+          card.innerHTML = `
+            ${thumb}
+            <div class="history-info">
+              <div class="run-id">${dateStr}</div>
+              <div class="niche">${run.niche}</div>
+              <div class="title">${run.chosen_title}</div>
+              <div class="preview">${run.post_preview}</div>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      });
+  }
+
+  // ── Load a past run into the result panel ─────────────────
+  function loadRun(runId) {
+    fetch(`/history`)
+      .then(r => r.json())
+      .then(runs => {
+        const run = runs.find(r => r.run_id === runId);
+        if (!run) return;
+        // We need full data — fetch from the server's run_data.json
+        // For now, show the image and preview
+        currentRunId = runId;
+        const img = document.getElementById("result-image");
+        img.src = `/output/${runId}/image?t=${Date.now()}`;
+        document.getElementById("post-text").textContent = run.post_preview + "\n\n[Load full run for complete text]";
+        document.getElementById("result-meta").innerHTML = `Run: ${runId}`;
+        document.getElementById("result-section").style.display = "block";
+        document.getElementById("publish-btn").disabled = false;
+        document.getElementById("publish-btn").textContent = "🚀 Post to LinkedIn";
+        document.getElementById("result-section").scrollIntoView({ behavior: "smooth" });
+      });
+  }
+
+  function resetBtn() {
+    const btn = document.getElementById("generate-btn");
+    btn.disabled = false;
+    btn.textContent = "Generate";
+  }
+</script>
+
+</body>
+</html>
